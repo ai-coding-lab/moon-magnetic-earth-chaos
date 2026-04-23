@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>月消去と磁場崩壊 — Summary</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    width: 390px;
+    height: 844px;
+    overflow: hidden;
+    font-family: 'Courier New', monospace;
+    background: linear-gradient(-45deg, #000010, #050520, #000820, #010010);
+    background-size: 400% 400%;
+    animation: gradientMove 8s ease infinite;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+  }
+  @keyframes gradientMove {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  /* Floating particles */
+  .particle {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp {
+    from { transform: translateY(0) translateX(0); opacity: 0.6; }
+    to { transform: translateY(-844px) translateX(var(--dx)); opacity: 0; }
+  }
+
+  #title {
+    font-size: 26px;
+    font-weight: bold;
+    color: #fff;
+    text-align: center;
+    letter-spacing: 2px;
+    text-shadow: 0 0 20px #00d4ff, 0 0 40px #00aaff;
+    line-height: 1.3;
+    margin-bottom: 24px;
+    opacity: 1;
+  }
+
+  #diagram {
+    width: 200px;
+    height: 160px;
+    margin-bottom: 16px;
+    opacity: 0;
+    animation: fadeSlideIn 0.6s ease 1s forwards;
+  }
+
+  #desc {
+    font-size: 14px;
+    color: #aaccff;
+    text-align: center;
+    line-height: 1.6;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeSlideIn 0.6s ease 1s forwards;
+    max-width: 320px;
+  }
+
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  #prompt-box {
+    width: 100%;
+    max-width: 340px;
+    border: 1px solid #1a3a5a;
+    border-radius: 8px;
+    padding: 16px;
+    background: rgba(0, 20, 40, 0.7);
+  }
+  .prompt-title {
+    font-size: 11px;
+    color: #446688;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    opacity: 0;
+    animation: fadeSlideIn 0.4s ease 2s forwards;
+  }
+  .prompt-line {
+    font-size: 13px;
+    color: #88ddff;
+    margin-bottom: 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    width: 0;
+    border-right: 2px solid #00aaff;
+  }
+  .prompt-line::before {
+    content: '▶ ';
+    color: #00d4ff;
+  }
+  .p1 { animation: typing 1.2s steps(40, end) 3s forwards; }
+  .p2 { animation: typing 1.2s steps(40, end) 4s forwards; }
+  .p3 { animation: typing 1.2s steps(40, end) 5s forwards; }
+  @keyframes typing {
+    from { width: 0; }
+    to { width: 100%; }
+  }
+  /* Remove cursor after typing */
+  .p1 { animation: typing 1.2s steps(40, end) 3s forwards, removeCursor 0s 4.2s forwards; }
+  .p2 { animation: typing 1.2s steps(40, end) 4s forwards, removeCursor 0s 5.2s forwards; }
+  @keyframes removeCursor {
+    to { border-right: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="title">月が消えたら<br>地軸が暴れた</div>
+
+<svg id="diagram" viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg">
+  <!-- Stars -->
+  <circle cx="10" cy="10" r="1" fill="white" opacity="0.6"/>
+  <circle cx="180" cy="20" r="1.2" fill="white" opacity="0.8"/>
+  <circle cx="50" cy="140" r="0.8" fill="white" opacity="0.5"/>
+  <circle cx="170" cy="130" r="1" fill="white" opacity="0.7"/>
+  <circle cx="30" cy="70" r="0.8" fill="white" opacity="0.4"/>
+
+  <!-- Earth -->
+  <defs>
+    <radialGradient id="eg" cx="40%" cy="35%">
+      <stop offset="0%" stop-color="#1a7ab5"/>
+      <stop offset="70%" stop-color="#0d4070"/>
+      <stop offset="100%" stop-color="#06203a"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%">
+      <stop offset="70%" stop-color="rgba(80,160,255,0.3)"/>
+      <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+    </radialGradient>
+    <clipPath id="earthClip">
+      <circle cx="100" cy="90" r="38"/>
+    </clipPath>
+  </defs>
+
+  <!-- Halo -->
+  <circle cx="100" cy="90" r="50" fill="url(#halo)"/>
+
+  <!-- Earth body -->
+  <circle cx="100" cy="90" r="38" fill="url(#eg)"/>
+
+  <!-- Continents -->
+  <ellipse cx="95" cy="75" rx="14" ry="8" fill="rgba(60,130,70,0.85)" clip-path="url(#earthClip)"/>
+  <ellipse cx="103" cy="95" rx="8" ry="12" fill="rgba(60,130,70,0.85)" clip-path="url(#earthClip)"/>
+  <ellipse cx="72" cy="80" rx="6" ry="12" fill="rgba(60,130,70,0.85)" clip-path="url(#earthClip)"/>
+
+  <!-- Axial tilt line (wobbling) -->
+  <line x1="100" y1="48" x2="100" y2="132" stroke="rgba(255,200,100,0.8)" stroke-width="1.5" stroke-dasharray="5,3">
+    <animateTransform attributeName="transform" type="rotate"
+      values="0 100 90; 40 100 90; -35 100 90; 60 100 90; -20 100 90; 0 100 90"
+      dur="4s" repeatCount="indefinite"/>
+  </line>
+
+  <!-- Moon orbit (faint) -->
+  <ellipse cx="100" cy="90" rx="68" ry="28" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+
+  <!-- Moon (fading out) -->
+  <circle cx="168" cy="90" r="7" fill="#c8c8a8" opacity="0.9">
+    <animate attributeName="opacity" values="0.9;0.9;0.9;0.9;0" dur="4s" repeatCount="indefinite"/>
+    <animateTransform attributeName="transform" type="rotate"
+      values="0 100 90; 360 100 90" dur="4s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Chaos label -->
+  <text x="100" y="20" text-anchor="middle" fill="#ff6644" font-size="10" font-family="Courier New" letter-spacing="1" opacity="0">
+    AXIAL CHAOS
+    <animate attributeName="opacity" values="0;0;0;1;0.5;1" dur="4s" repeatCount="indefinite"/>
+  </text>
+
+  <!-- Sun glow top -->
+  <defs>
+    <radialGradient id="sunGlow" cx="50%" cy="0%">
+      <stop offset="0%" stop-color="rgba(255,240,160,0.3)"/>
+      <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="200" height="80" fill="url(#sunGlow)"/>
+</svg>
+
+<div id="desc">月と地球磁場が守る地球環境を<br>段階的に崩壊させるシミュレーション</div>
+
+<div id="prompt-box">
+  <div class="prompt-title">PROMPT (要約)</div>
+  <div class="prompt-line p1">月消去で地軸がカオス的に変動</div>
+  <div class="prompt-line p2">磁場消滅で太陽風が大気を侵食</div>
+  <div class="prompt-line p3">HUD常時更新・Canvas 2D演出</div>
+</div>
+
+<!-- Floating particles -->
+<script>
+for (let i = 0; i < 20; i++) {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  const size = Math.random() * 2 + 1;
+  const dx = (Math.random() - 0.5) * 60;
+  const dur = 6 + Math.random() * 8;
+  const delay = Math.random() * 8;
+  const hue = Math.random() < 0.5 ? '200' : '160';
+  p.style.cssText = `
+    width:${size}px; height:${size}px;
+    background: hsl(${hue}, 80%, 70%);
+    left: ${Math.random() * 390}px;
+    bottom: -10px;
+    --dx: ${dx}px;
+    animation-duration: ${dur}s;
+    animation-delay: ${delay}s;
+    opacity: 0;
+  `;
+  document.body.appendChild(p);
+}
+</script>
+</body>
+</html>

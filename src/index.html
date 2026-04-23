@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=390, initial-scale=1.0">
+<title>月が消えたら地軸が暴れた</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Courier New', monospace;
+  }
+  #app {
+    width: 390px;
+    height: 844px;
+    position: relative;
+    overflow: hidden;
+  }
+  #c {
+    position: absolute;
+    top: 0; left: 0;
+    width: 390px !important;
+    height: 844px !important;
+  }
+  /* Red chaos overlay */
+  #chaos-overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(200,0,0,0.0) 100%);
+    pointer-events: none;
+    z-index: 5;
+    transition: background 0.3s;
+  }
+  /* Vignette always on */
+  #vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,0.75) 100%);
+    pointer-events: none;
+    z-index: 6;
+  }
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 14px; left: 14px; right: 14px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-title {
+    font-size: 10px;
+    color: #334466;
+    letter-spacing: 2px;
+    margin-bottom: 7px;
+  }
+  .hud-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 5px;
+    gap: 7px;
+  }
+  .hud-label {
+    font-size: 10px;
+    color: #5577aa;
+    width: 116px;
+    flex-shrink: 0;
+    letter-spacing: 1px;
+  }
+  .hud-bar-bg {
+    flex: 1;
+    height: 5px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .hud-bar { height: 100%; border-radius: 3px; transition: width 0.25s, background 0.4s; }
+  .hud-value { font-size: 12px; font-weight: bold; width: 58px; text-align: right; }
+
+  /* Body labels */
+  .body-label {
+    position: absolute;
+    font-size: 11px;
+    letter-spacing: 1px;
+    pointer-events: none;
+    z-index: 10;
+    transform: translate(-50%, -100%);
+    padding-bottom: 3px;
+    text-shadow: 0 0 8px currentColor;
+  }
+  #lbl-sun   { color: #ffcc44; }
+  #lbl-earth { color: #44aaff; }
+  #lbl-moon  { color: #aaaaaa; }
+
+  /* Controls */
+  #controls {
+    position: absolute;
+    bottom: 28px;
+    left: 0; right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    z-index: 10;
+  }
+  #btn-moon {
+    padding: 14px 34px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: 'Courier New', monospace;
+    font-weight: bold;
+    letter-spacing: 2px;
+    cursor: pointer;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, #111133, #222266);
+    color: #aad4ff;
+    border: 1px solid #3355aa;
+    box-shadow: 0 0 16px rgba(80,140,255,0.5);
+    transition: all 0.3s;
+  }
+  #btn-moon:hover { box-shadow: 0 0 28px rgba(80,140,255,0.8); }
+  #btn-reset {
+    background: transparent; color: #333; border: 1px solid #333;
+    font-size: 11px; padding: 7px 18px; cursor: pointer;
+    font-family: 'Courier New', monospace; letter-spacing: 1px; border-radius: 4px;
+  }
+  #btn-reset:hover { color: #777; border-color: #666; }
+
+  /* Event flash */
+  #event-label {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 28px;
+    font-weight: bold;
+    color: #aad4ff;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    letter-spacing: 2px;
+    text-shadow: 0 0 20px currentColor;
+    transition: opacity 0.4s;
+    white-space: nowrap;
+    z-index: 20;
+  }
+  #season-label {
+    position: absolute;
+    bottom: 195px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 11px;
+    color: #445566;
+    letter-spacing: 2px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  /* White flash for moon destruction */
+  #flash {
+    position: absolute;
+    inset: 0;
+    background: white;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 30;
+    transition: opacity 0.05s;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <div id="chaos-overlay"></div>
+  <div id="vignette"></div>
+  <div id="flash"></div>
+
+  <div id="hud">
+    <div class="hud-title">EARTH STABILITY MONITOR</div>
+    <div class="hud-row">
+      <span class="hud-label">AXIAL TILT</span>
+      <div class="hud-bar-bg"><div class="hud-bar" id="bar-tilt" style="width:27.6%;background:#00d4ff;"></div></div>
+      <span class="hud-value" id="val-tilt" style="color:#00d4ff;">23.5°</span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">AXIAL STABILITY</span>
+      <div class="hud-bar-bg"><div class="hud-bar" id="bar-stab" style="width:100%;background:#39ff14;"></div></div>
+      <span class="hud-value" id="val-stab" style="color:#39ff14;">100%</span>
+    </div>
+  </div>
+
+  <div class="body-label" id="lbl-sun">SUN</div>
+  <div class="body-label" id="lbl-earth">EARTH</div>
+  <div class="body-label" id="lbl-moon">MOON</div>
+
+  <div id="event-label"></div>
+  <div id="season-label">SEASON: STABLE</div>
+
+  <div id="controls">
+    <button id="btn-moon" onclick="startMoonEvent()">▶ REMOVE MOON</button>
+    <button id="btn-reset" onclick="resetAll()">RESET</button>
+  </div>
+</div>
+
+<script>
+const W = 390, H = 844;
+
+// ---- Scene scale ----
+const ORBIT_R    = 7.0;   // Earth around Sun
+const SUN_R      = 3.8;   // Large for drama
+const EARTH_R    = 0.9;
+const MOON_ORBIT = 2.5;
+const MOON_R     = 0.26;
+
+// ---- Camera states ----
+// Normal: overview — shows full Moon orbit around Earth, Sun in background
+// Chaos:  close-up — Earth fills frame, tilt drama
+const CAM_OVERVIEW_DIST = 8.5;
+const CAM_CLOSEUP_DIST  = 3.0;
+const CAM_OVERVIEW_UP   = 3.2;
+const CAM_CLOSEUP_UP    = 1.0;
+
+// ---- State ----
+let state = freshState();
+function freshState() {
+  return {
+    phase: 'normal',
+    axialTilt: 23.5,
+    stability: 100,
+    orbitAngle: 0,
+    moonOrbitAngle: Math.PI * 0.7,
+    earthSpin: 0,
+    moonFade: 1.0,
+    chaosAmplitude: 0,
+    chaosFreq: 0.28,
+    chaosPhase: 0,
+    camDist: CAM_OVERVIEW_DIST,
+    camUp:   CAM_OVERVIEW_UP,
+    time: 0,
+    shake: 0,
+  };
+}
+
+// ---- Three.js ----
+let scene, camera, renderer;
+let earthGroup, earthMesh, atmMesh;
+let moonMesh;
+
+function init() {
+  const canvas = document.getElementById('c');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
+  scene.fog = new THREE.FogExp2(0x000008, 0.012);
+
+  camera = new THREE.PerspectiveCamera(72, W / H, 0.05, 500);
+
+  // Lighting
+  const sunLight = new THREE.PointLight(0xfff4cc, 7, 120);
+  sunLight.position.set(0, 0, 0);
+  scene.add(sunLight);
+  scene.add(new THREE.AmbientLight(0x0d1a33, 0.6));
+
+  buildStars();
+  buildSun();
+  buildOrbitLine();
+  buildEarth();
+  buildMoon();
+}
+
+function buildStars() {
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(3000 * 3);
+  const col = new Float32Array(3000 * 3);
+  for (let i = 0; i < 3000; i++) {
+    const r = 120 + Math.random() * 200;
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    pos[i*3]   = r * Math.sin(ph) * Math.cos(th);
+    pos[i*3+1] = r * Math.sin(ph) * Math.sin(th);
+    pos[i*3+2] = r * Math.cos(ph);
+    // Slightly warm or cool stars
+    const warm = Math.random();
+    col[i*3]   = 0.8 + warm * 0.2;
+    col[i*3+1] = 0.85 + warm * 0.1;
+    col[i*3+2] = 0.9 + (1 - warm) * 0.1;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color',    new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({
+    vertexColors: true, size: 0.45, sizeAttenuation: true
+  })));
+}
+
+function buildSun() {
+  // Solid core
+  scene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(SUN_R, 32, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffee44 })
+  ));
+  // Mid glow
+  scene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(SUN_R * 1.45, 32, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xff9900, transparent: true, opacity: 0.22,
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  ));
+  // Outer corona (very large)
+  scene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(SUN_R * 2.8, 32, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xff6600, transparent: true, opacity: 0.07,
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  ));
+  // Far diffuse halo
+  scene.add(new THREE.Mesh(
+    new THREE.SphereGeometry(SUN_R * 5.0, 32, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xff4400, transparent: true, opacity: 0.025,
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  ));
+}
+
+function buildOrbitLine() {
+  const pts = [];
+  for (let i = 0; i <= 128; i++) {
+    const a = (i / 128) * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a) * ORBIT_R, 0, Math.sin(a) * ORBIT_R));
+  }
+  scene.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: 0x1a3060, transparent: true, opacity: 0.45 })
+  ));
+}
+
+function buildEarth() {
+  earthGroup = new THREE.Object3D();
+  scene.add(earthGroup);
+
+  const ldr = new THREE.TextureLoader();
+  const earthTex  = ldr.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');
+  const normalTex = ldr.load('https://threejs.org/examples/textures/planets/earth_normal_2048.jpg');
+  const specTex   = ldr.load('https://threejs.org/examples/textures/planets/earth_specular_2048.jpg');
+  const lightsTex = ldr.load('https://threejs.org/examples/textures/planets/earth_lights_2048.png');
+
+  earthMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(EARTH_R, 64, 64),
+    new THREE.MeshPhongMaterial({
+      map: earthTex,
+      normalMap: normalTex,
+      specularMap: specTex,
+      specular: new THREE.Color(0x3366aa),
+      shininess: 22,
+      emissiveMap: lightsTex,
+      emissive: new THREE.Color(0xffcc66),
+      emissiveIntensity: 0.9,
+    })
+  );
+  earthGroup.add(earthMesh);
+
+  // Atmosphere — rich blue glow
+  atmMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(EARTH_R * 1.06, 48, 48),
+    new THREE.MeshPhongMaterial({
+      color: 0x55aaff, transparent: true, opacity: 0.22,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  earthGroup.add(atmMesh);
+
+  // Outer halo (very soft)
+  earthGroup.add(new THREE.Mesh(
+    new THREE.SphereGeometry(EARTH_R * 1.18, 32, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0x2244cc, transparent: true, opacity: 0.08,
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  ));
+
+  // Axial tilt line
+  earthGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0,  EARTH_R * 1.75, 0),
+      new THREE.Vector3(0, -EARTH_R * 1.75, 0),
+    ]),
+    new THREE.LineBasicMaterial({ color: 0xffcc33, transparent: true, opacity: 0.85 })
+  ));
+
+  // Moon orbit ring (tilts with Earth's axis)
+  const moPts = [];
+  for (let i = 0; i <= 96; i++) {
+    const a = (i / 96) * Math.PI * 2;
+    moPts.push(new THREE.Vector3(Math.cos(a) * MOON_ORBIT, 0, Math.sin(a) * MOON_ORBIT));
+  }
+  earthGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(moPts),
+    new THREE.LineBasicMaterial({ color: 0x334455, transparent: true, opacity: 0.55 })
+  ));
+}
+
+function buildMoon() {
+  const ldr = new THREE.TextureLoader();
+  moonMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(MOON_R, 32, 32),
+    new THREE.MeshPhongMaterial({
+      map: ldr.load('https://threejs.org/examples/textures/planets/moon_1024.jpg'),
+      color: 0xffffff
+    })
+  );
+  scene.add(moonMesh);
+}
+
+// ---- Events ----
+function startMoonEvent() {
+  if (state.phase !== 'normal') return;
+  state.phase = 'moon-removing';
+  document.getElementById('btn-moon').disabled = true;
+  document.getElementById('btn-moon').style.opacity = '0.4';
+
+  // Flash
+  flashWhite(0.9, 120);
+  showEventLabel('MOON ERASED');
+
+  setTimeout(() => {
+    state.phase = 'moon-removed';
+    state.chaosAmplitude = 3;
+    // Start zoom-in
+    state.camDist = CAM_OVERVIEW_DIST;
+    state.camUp   = CAM_OVERVIEW_UP;
+  }, 1200);
+}
+
+function resetAll() {
+  state = freshState();
+  moonMesh.visible = true;
+  moonMesh.material.opacity = 1;
+  moonMesh.material.transparent = false;
+  document.getElementById('btn-moon').disabled = false;
+  document.getElementById('btn-moon').style.opacity = '1';
+  document.getElementById('event-label').style.opacity = '0';
+  document.getElementById('chaos-overlay').style.background =
+    'radial-gradient(ellipse at center, transparent 40%, rgba(200,0,0,0.0) 100%)';
+}
+
+function flashWhite(intensity, duration) {
+  const f = document.getElementById('flash');
+  f.style.opacity = String(intensity);
+  setTimeout(() => { f.style.transition = 'opacity 0.4s'; f.style.opacity = '0'; }, duration);
+  setTimeout(() => { f.style.transition = ''; }, duration + 500);
+}
+
+function showEventLabel(text, dur = 2400) {
+  const el = document.getElementById('event-label');
+  el.textContent = text;
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; }, dur);
+}
+
+// ---- Project to screen ----
+function toScreen(wp) {
+  const v = wp.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H };
+}
+function posLabel(id, wp, dy = -14) {
+  const s = toScreen(wp);
+  const el = document.getElementById(id);
+  el.style.left = s.x + 'px';
+  el.style.top  = (s.y + dy) + 'px';
+}
+
+// ---- Update loop ----
+let lastTs = 0;
+function update(ts) {
+  const dt = Math.min((ts - lastTs) / 1000, 0.05);
+  lastTs = ts;
+  state.time += dt;
+  const t = state.time;
+
+  // Orbit speeds
+  state.orbitAngle     += dt * 0.18;
+  state.moonOrbitAngle += dt * 1.0;
+  state.earthSpin      += dt * 0.20;
+
+  const ex = Math.cos(state.orbitAngle) * ORBIT_R;
+  const ez = Math.sin(state.orbitAngle) * ORBIT_R;
+
+  // Earth group
+  earthGroup.position.set(ex, 0, ez);
+  earthMesh.rotation.y = state.earthSpin;
+
+  // Axial tilt
+  const tiltRad = (state.axialTilt * Math.PI) / 180;
+  earthGroup.rotation.z = tiltRad;
+
+  // Moon
+  if (state.phase === 'moon-removing') {
+    state.moonFade = Math.max(0, state.moonFade - dt * 0.75);
+  }
+  moonMesh.visible = state.moonFade > 0.01;
+  if (moonMesh.visible) {
+    moonMesh.material.transparent = state.moonFade < 0.98;
+    moonMesh.material.opacity = state.moonFade;
+    const ma = state.moonOrbitAngle;
+    const sinT = Math.sin(tiltRad), cosT = Math.cos(tiltRad);
+    moonMesh.position.set(
+      ex + Math.cos(ma) * MOON_ORBIT,
+      Math.sin(ma) * MOON_ORBIT * sinT,
+      ez + Math.sin(ma) * MOON_ORBIT * cosT
+    );
+    moonMesh.rotation.y += dt * 0.07;
+  }
+
+  // Chaos tilt
+  if (state.phase === 'moon-removed' || state.phase === 'moon-removing') {
+    state.chaosAmplitude = Math.min(61, state.chaosAmplitude + dt * 2.6);
+    state.chaosPhase    += dt * state.chaosFreq;
+    state.chaosFreq      = Math.min(1.3, state.chaosFreq + dt * 0.013);
+
+    const chaos =
+      state.chaosAmplitude        * Math.sin(state.chaosPhase) +
+      state.chaosAmplitude * 0.5  * Math.sin(state.chaosPhase * 2.3 + 1.1) +
+      state.chaosAmplitude * 0.25 * Math.sin(state.chaosPhase * 5.7 + 2.5);
+    state.axialTilt  = Math.max(-84, Math.min(84, 23.5 + chaos));
+    state.stability  = Math.max(0, 100 - (state.chaosAmplitude / 61) * 100);
+    state.shake      = (state.chaosAmplitude / 61) * 0.12;
+  }
+
+  // Camera targets
+  const chaosRatio = state.chaosAmplitude / 61;
+  const targetDist = CAM_OVERVIEW_DIST + (CAM_CLOSEUP_DIST  - CAM_OVERVIEW_DIST) * chaosRatio;
+  const targetUp   = CAM_OVERVIEW_UP   + (CAM_CLOSEUP_UP    - CAM_OVERVIEW_UP)   * chaosRatio;
+  state.camDist += (targetDist - state.camDist) * 0.012;
+  state.camUp   += (targetUp   - state.camUp)   * 0.012;
+
+  // Camera: behind Earth (away from Sun) + up
+  const toEarthDir = new THREE.Vector3(ex, 0, ez).normalize();
+  const shakeX = (Math.random() - 0.5) * state.shake;
+  const shakeY = (Math.random() - 0.5) * state.shake;
+  camera.position.set(
+    ex + toEarthDir.x * state.camDist + shakeX,
+    state.camUp + shakeY,
+    ez + toEarthDir.z * state.camDist
+  );
+  camera.lookAt(ex, 0, ez);
+
+  // Chaos overlay (red vignette)
+  const redAlpha = Math.pow(chaosRatio, 1.5) * 0.35;
+  document.getElementById('chaos-overlay').style.background =
+    `radial-gradient(ellipse at 50% 50%, transparent 30%, rgba(180,0,0,${redAlpha}) 100%)`;
+
+  // Atmosphere colour shift to orange/red during chaos
+  if (atmMesh) {
+    const r = Math.round(85 + chaosRatio * 160);
+    const g = Math.round(170 - chaosRatio * 120);
+    const b = Math.round(255 - chaosRatio * 200);
+    atmMesh.material.color.setRGB(r/255, g/255, b/255);
+  }
+
+  // Labels
+  posLabel('lbl-sun',   new THREE.Vector3(0, SUN_R * 1.3, 0),         -6);
+  posLabel('lbl-earth', new THREE.Vector3(ex, EARTH_R * 1.25, ez),    -8);
+  if (moonMesh.visible) {
+    const mlp = moonMesh.position.clone();
+    mlp.y += MOON_R * 1.5;
+    posLabel('lbl-moon', mlp, -4);
+    document.getElementById('lbl-moon').style.opacity = String(state.moonFade);
+  } else {
+    document.getElementById('lbl-moon').style.opacity = '0';
+  }
+
+  updateHUD();
+}
+
+function updateHUD() {
+  const { axialTilt, stability, phase } = state;
+  setBar('tilt',
+    Math.abs(axialTilt).toFixed(1) + '°',
+    Math.abs(axialTilt) / 90 * 100,
+    Math.abs(axialTilt) < 30 ? '#00d4ff' : Math.abs(axialTilt) < 50 ? '#ffcc00' : '#ff4444'
+  );
+  setBar('stab',
+    Math.round(stability) + '%',
+    stability,
+    stability > 60 ? '#39ff14' : stability > 30 ? '#ffcc00' : '#ff3333'
+  );
+
+  const a = Math.abs(axialTilt);
+  document.getElementById('season-label').textContent =
+    phase === 'normal'
+      ? 'SEASON: STABLE'
+      : 'SEASON: ' + (a < 5 ? 'NO SEASONS' : a > 70 ? 'ETERNAL CHAOS' : a > 45 ? 'CATASTROPHIC' : 'CHAOTIC');
+}
+
+function setBar(id, val, pct, col) {
+  document.getElementById('val-' + id).textContent = val;
+  document.getElementById('val-' + id).style.color = col;
+  document.getElementById('bar-' + id).style.width = pct + '%';
+  document.getElementById('bar-' + id).style.background = col;
+}
+
+// ---- Loop ----
+function loop(ts) {
+  requestAnimationFrame(loop);
+  update(ts);
+  renderer.render(scene, camera);
+}
+
+init();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
